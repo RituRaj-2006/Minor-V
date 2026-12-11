@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI-Based Tropical Cyclone Detection &amp; Prediction System | NIO</title>
+  <link rel="icon" type="image/png" href="assets/logo.png" />
+
+  <!-- Leaflet CSS for interactive North Indian Ocean map -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <!-- Plotly.js for interactive analytics charts -->
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <!-- JSZip for client-side .zip dataset archive inspection -->
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+    defer
+  ></script>
+
+  <style>
+    :root {
+      --bg-primary: #071426;
+      --bg-secondary: #0b1e36;
+      --bg-card: #0f2744;
+      --border: #1e3a5f;
+      --cyan: #00e5ff;
+      --sky: #38bdf8;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: linear-gradient(180deg, var(--bg-primary) 0%, #040b16 100%);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+
+    /* Top Navigation Bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      background: rgba(11, 30, 54, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .brand img {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .brand-title {
+      font-weight: 700;
+      font-size: 1.05rem;
+      color: #f8fafc;
+    }
+
+    .brand-sub {
+      font-size: 0.78rem;
+      color: var(--sky);
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+    }
+
+    .nav-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 0.48rem 0.9rem;
+      border-radius: 8px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-btn:hover {
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.08);
+      border-color: var(--border);
+    }
+
+    .nav-btn.active {
+      color: #041221;
+      background: var(--cyan);
+      border-color: var(--cyan);
+    }
+
+    /* Main Container */
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    .page {
+      display: block;
+      margin-bottom: 2.5rem;
+      padding-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+      scroll-margin-top: 84px;
+    }
+
+    .page:last-of-type {
+      border-bottom: none;
+    }
+
+    /* Hero Banner */
+    .hero {
+      background: linear-gradient(135deg, #0b1e36 0%, #0f2d4e 65%, #0b3a53 100%);
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--cyan);
+      border-radius: 14px;
+      padding: 1.5rem 1.75rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .hero h1 {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-bottom: 0.4rem;
+    }
+
+    .hero p {
+      color: #bae6fd;
+      font-size: 0.95rem;
+      max-width: 860px;
+    }
+
+    .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-top: 0.9rem;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 0.26rem 0.72rem;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+
+    .pill-cyan { background: rgba(0, 229, 255, 0.14); color: var(--cyan); border: 1px solid var(--cyan); }
+    .pill-amber { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid var(--amber); }
+    .pill-green { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid var(--green); }
+
+    .notice {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      border-left: 4px solid var(--amber);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      font-size: 0.88rem;
+      color: #fde68a;
+      margin-bottom: 1.25rem;
+    }
+
+    .info-banner {
+      background: rgba(56, 189, 248, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-left: 4px solid var(--sky);
+      border-radius: 10px;
+      padding: 0.85rem 1rem;
+      font-size: 0.88rem;
+      color: #e0f2fe;
+      margin-bottom: 1.25rem;
+    }
+
+    /* Grids and Cards */
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 1.25rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem 1.25rem;
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--cyan);
+      border-radius: 12px;
+      padding: 1rem 1.15rem;
+    }
+
+    .kpi-label {
+      color: var(--muted);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #f8fafc;
+      margin: 0.25rem 0;
+    }
+
+    .kpi-sub {
+      font-size: 0.82rem;
+      color: var(--sky);
+    }
+
+    h2.section-title {
+      color: var(--cyan);
+      font-size: 1.15rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.45rem;
+      margin-bottom: 1rem;
+    }
+
+    /* Buttons & Inputs */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.62rem 1.1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .btn-primary {
+      background: var(--cyan);
+      border-color: var(--cyan);
+      color: #041221;
+    }
+
+    .btn-primary:hover {
+      background: #38ecff;
+      color: #041221;
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.14);
+      border-color: var(--red);
+      color: #fca5a5;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.85rem;
+      color: var(--sky);
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    select, input[type="file"] {
+      width: 100%;
+      padding: 0.58rem 0.75rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-secondary);
+      color: var(--text);
+      font-size: 0.9rem;
+      margin-bottom: 0.9rem;
+    }
+
+    /* Previews & Canvases */
+    .preview-frame {
+      background: #06101f;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.75rem;
+      text-align: center;
+    }
+
+    .preview-frame img, .preview-frame canvas {
+      max-width: 100%;
+      max-height: 290px;
+      border-radius: 6px;
+      object-fit: contain;
+    }
+
+    .preview-caption {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 0.45rem;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.86rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.62rem 0.75rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--cyan);
+      background: rgba(11, 30, 54, 0.8);
+      font-weight: 600;
+    }
+
+    tr:hover td {
+      background: rgba(56, 189, 248, 0.05);
+    }
+
+    /* Map & Charts */
+    #cyclone-map {
+      width: 100%;
+      height: 490px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #06101f;
+    }
+
+    .chart-box {
+      width: 100%;
+      min-height: 320px;
+    }
+
+    pre.code-block {
+      background: #040c18;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.85rem 1rem;
+      overflow-x: auto;
+      font-size: 0.84rem;
+      color: #a5f3fc;
+      margin: 0.6rem 0;
+    }
+
+    .result-badge {
+      display: inline-block;
+      padding: 0.35rem 0.85rem;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .badge-cyclone { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid var(--red); }
+    .badge-clear { background: rgba(34, 197, 94, 0.2); color: #86efac; border: 1px solid var(--green); }
+
+    .obj-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    .obj-head { padding: 0.65rem 0.9rem; font-weight: 700; font-size: 0.9rem; color: #fff; display: flex; align-items: center; gap: 0.5rem; }
+    .obj-num { background: rgba(255,255,255,0.22); border-radius: 999px; padding: 0.08rem 0.52rem; font-size: 0.8rem; }
+    .obj-body { padding: 0.85rem 0.95rem; font-size: 0.84rem; color: #cbd5e1; }
+    .obj-1 { background: linear-gradient(90deg, #0284c7, #0ea5e9); }
+    .obj-2 { background: linear-gradient(90deg, #0d9488, #14b8a6); }
+    .obj-3 { background: linear-gradient(90deg, #4338ca, #6366f1); }
+    .obj-4 { background: linear-gradient(90deg, #d97706, #f59e0b); }
+    .obj-5 { background: linear-gradient(90deg, #0891b2, #06b6d4); }
+    .obj-6 { background: linear-gradient(90deg, #1d4ed8, #3b82f6); }
+    .tier-row { display:flex; flex-wrap:wrap; gap:0.4rem; margin:0.55rem 0; }
+    .tier-pill { padding:0.25rem 0.65rem; border-radius:8px; font-size:0.78rem; font-weight:600; border:1px solid var(--border); color:var(--muted); background:var(--bg-secondary); }
+    .tier-active { border-color:var(--cyan); color:#041221; background:var(--cyan); }
+
+    footer {
+      text-align: center;
+      padding: 1.5rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+      border-top: 1px solid var(--border);
+      margin-top: 2rem;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/logo.png" alt="CycloneAI NIO Logo" onerror="this.style.display='none'" />
+      <div>
+        <div class="brand-title">CycloneAI NIO</div>
+        <div class="brand-sub">Tropical Cyclone Detection &amp; Intensity System</div>
+      </div>
+    </div>
+    <nav class="nav-tabs" aria-label="Dashboard Navigation">
+      <button class="nav-btn active" data-page="home">Home Dashboard</button>
+      <button class="nav-btn" data-page="analysis">Satellite Analysis</button>
+      <button class="nav-btn" data-page="map">Monitoring Map</button>
+      <button class="nav-btn" data-page="analytics">Analytics</button>
+      <button class="nav-btn" data-page="about">About &amp; Setup</button>
+    </nav>
+  </header>
+
+  <main class="container">
+    <!-- PAGE 1: HOME DASHBOARD -->
+    <section id="page-home" class="page active">
+      <div class="hero">
+        <h1>AI-Based Tropical Cyclone Detection and Prediction System</h1>
+        <p>
+          North Indian Ocean (Bay of Bengal &amp; Arabian Sea) — Dual-CNN Satellite Classification,
+          Wind-Speed Estimation, Verified Historical Archive &amp; Interactive Monitoring.
+        </p>
+        <div class="pill-row">
+          <span class="pill pill-cyan">GitHub Pages Static Web Interface</span>
+          <span class="pill pill-amber">Demo / Simulated Inference in Browser</span>
+          <span class="pill pill-green">Verified NASA/NOAA Historical Archive Ready</span>
+        </div>
+      </div>
+
+      <div class="notice">
+        <strong>Static Web Hosting Note:</strong> GitHub Pages hosts HTML/CSS/JavaScript only and cannot execute
+        Python or PyTorch `.pt` weights on a server. This static website provides real client-side
+        <strong>160&times;160 RGB + ImageNet preprocessing</strong>, verified historical imagery, interactive
+        mapping, and clearly labelled <strong>Demo Mode</strong> results. Run <code>streamlit run app.py</code>
+        locally for live PyTorch CNN inference and SQLite persistence.
+      </div>
+
+      <div class="grid-4">
+        <div class="kpi-card">
+          <div class="kpi-label">Session Analyses</div>
+          <div class="kpi-value" id="home-total-count">0</div>
+          <div class="kpi-sub">Stored in browser session</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Cyclone Detections</div>
+          <div class="kpi-value" id="home-cyclone-count">0</div>
+          <div class="kpi-sub">Demo / archive runs</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Latest Classification</div>
+          <div class="kpi-value" id="home-latest-class" style="font-size:1.1rem;">No analysis yet</div>
+          <div class="kpi-sub" id="home-latest-meta">Select Satellite Analysis tab</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Notebook Validation Ref</div>
+          <div class="kpi-value">~95.78%</div>
+          <div class="kpi-sub">Intensity RMSE ~20.29 kt (Colab val)</div>
+        </div>
+      </div>
+
+      <div class="grid-3" style="margin-bottom:1.25rem;">
+        <button class="btn btn-primary" onclick="switchPage('analysis')">Open Satellite Image Analysis</button>
+        <button class="btn" onclick="switchPage('map')">Open Cyclone Monitoring Map</button>
+        <button class="btn" onclick="switchPage('analytics')">Open Analytics &amp; History</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2 class="section-title">Featured Historical Archive Preview</h2>
+          <div class="preview-frame">
+            <img src="data/sample_images/amphan_2020_05_18.jpg" alt="Cyclone Amphan NASA Worldview 18 May 2020" />
+            <div class="preview-caption">
+              Cyclone Amphan — NASA EOSDIS Worldview (2020-05-18 07:45 UTC) &bull; Bay of Bengal
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Recent Browser Session History</h2>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Image</th>
+                  <th>Result (DEMO)</th>
+                  <th>Wind (kt)</th>
+                </tr>
+              </thead>
+              <tbody id="home-recent-tbody">
+                <tr><td colspan="4" style="color:var(--muted);">No demo analyses run in this browser yet.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <h2 class="section-title">Objectives of the Project &amp; Unified Framework</h2>
+      <div class="grid-3">
+        <div class="obj-card">
+          <div class="obj-head obj-1"><span class="obj-num">1</span><span>Multi-Source Satellite Data (IR, VIS, WV, PMW)</span></div>
+          <div class="obj-body">Supports IR, VIS, WV &amp; PMW spectral tagging, multi-image/ZIP/folder ingestion, and future MOSDAC API connectivity.</div>
+        </div>
+        <div class="obj-card">
+          <div class="obj-head obj-2"><span class="obj-num">2</span><span>CV Cyclone Detection &amp; Classification</span></div>
+          <div class="obj-body">Detects Cyclone vs. No Cyclone and categorizes storm tiers (Cyclone, Depression, Storm, Others).</div>
+        </div>
+        <div class="obj-card">
+          <div class="obj-head obj-3"><span class="obj-num">3</span><span>Cyclone Eye / Center Identification</span></div>
+          <div class="obj-body">Estimates storm core/eye pixel position with a red bounding box and zoomed center inset view.</div>
+        </div>
+        <div class="obj-card">
+          <div class="obj-head obj-4"><span class="obj-num">4</span><span>Deep Learning Intensity &amp; Wind Estimation</span></div>
+          <div class="obj-body">Estimates wind speed in km/h &amp; knots (1 kt = 1.852 km/h) and assigns the IMD Cyclone Category.</div>
+        </div>
+        <div class="obj-card">
+          <div class="obj-head obj-5"><span class="obj-num">5</span><span>CNN + LSTM Future Intensity &amp; Movement</span></div>
+          <div class="obj-body">Extracts multi-frame CNN wind sequences with <code>CycloneIntensityLSTM</code> scaffold ready for temporal track &amp; intensity prediction.</div>
+        </div>
+        <div class="obj-card">
+          <div class="obj-head obj-6"><span class="obj-num">6</span><span>Unified Monitoring &amp; Prediction Framework</span></div>
+          <div class="obj-body">Combines ingestion, detection, eye localization, intensity, alerts, interactive mapping, and analytics in one dashboard.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 2: SATELLITE IMAGE ANALYSIS -->
+    <section id="page-analysis" class="page">
+      <div class="notice">
+        <strong>Demo Mode Active (Static Website):</strong> Results generated on this static GitHub Pages site are
+        <strong>simulated demonstrations</strong> (clearly marked <code>DEMO</code>). For actual PyTorch predictions
+        using <code>best_binary_model.pt</code> and <code>best_intensity_model.pt</code>, run the Python Streamlit app locally.
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h2 class="section-title">1. Select Satellite Image</h2>
+
+          <label class="field-label" for="input-source-mode">Input Mode</label>
+          <select id="input-source-mode">
+            <option value="historical">Historical / Sample Data (5 Verified NIO Cyclones)</option>
+            <option value="upload">Upload (Image / Dataset File / Folder)</option>
+          </select>
+
+          <label class="field-label" for="spectral-band-select">Satellite Spectral Band (Objective 1)</label>
+          <select id="spectral-band-select">
+            <option value="IR (Infrared)">IR (Infrared)</option>
+            <option value="VIS (Visible)">VIS (Visible)</option>
+            <option value="WV (Water Vapor)">WV (Water Vapor)</option>
+            <option value="PMW (Passive Microwave)">PMW (Passive Microwave)</option>
+          </select>
+
+          <div id="historical-picker-wrap">
+            <label class="field-label" for="historical-select">Select Verified Historical Cyclone</label>
+            <select id="historical-select"></select>
+            <div id="historical-meta-box" class="info-banner" style="margin-bottom:0.9rem;"></div>
+          </div>
+
+          <div id="upload-picker-wrap" style="display:none;">
+            <label class="field-label" for="upload-type-select">Upload Format</label>
+            <select id="upload-type-select">
+              <option value="images">Image File(s) (JPG, JPEG, PNG)</option>
+              <option value="zip">Dataset File (.zip Archive)</option>
+              <option value="folder">Folder Upload (Select Directory)</option>
+            </select>
+
+            <div id="upload-images-box">
+              <label class="field-label" for="file-upload-input">Select One or More Satellite Images</label>
+              <input type="file" id="file-upload-input" accept=".jpg,.jpeg,.png,image/jpeg,image/png" multiple />
+            </div>
+
+            <div id="upload-zip-box" style="display:none;">
+              <label class="field-label" for="zip-upload-input">Select Dataset Archive (.zip)</label>
+              <input type="file" id="zip-upload-input" accept=".zip,application/zip" />
+            </div>
+
+            <div id="upload-folder-box" style="display:none;">
+              <label class="field-label" for="folder-upload-input">Select Satellite Image Folder</label>
+              <input type="file" id="folder-upload-input" webkitdirectory directory multiple />
+            </div>
+
+            <div id="upload-status" style="color:var(--sky);font-size:0.85rem;margin-bottom:0.5rem;"></div>
+            <div id="upload-error" style="color:#fca5a5;font-size:0.85rem;margin-bottom:0.6rem;"></div>
+
+            <div id="loaded-batch-picker" style="display:none;">
+              <label class="field-label" for="loaded-item-select">Preview Image from Loaded Dataset / Folder</label>
+              <select id="loaded-item-select"></select>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-wrap:wrap;gap:0.6rem;">
+            <button id="run-analysis-btn" class="btn btn-primary" style="flex:1 1 200px;">
+              Analyze Selected Image (Demo)
+            </button>
+            <button id="run-batch-btn" class="btn" style="flex:1 1 200px;display:none;">
+              Run Batch Analysis on All (0)
+            </button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">2. Output &amp; Classification</h2>
+          <div id="analysis-result-area">
+            <p style="color:var(--muted);">
+              Choose a historical cyclone or upload a satellite image, then click
+              <strong>Run Preprocessing &amp; Demo Analysis</strong>.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-3">
+        <div class="card preview-frame">
+          <h2 class="section-title" style="text-align:left;">Original Input Image</h2>
+          <img id="preview-original" src="data/sample_images/amphan_2020_05_18.jpg" alt="Original Satellite Input" />
+          <div class="preview-caption" id="caption-original">Original resolution pending load</div>
+        </div>
+
+        <div class="card preview-frame">
+          <h2 class="section-title" style="text-align:left;">Resized 160 &times; 160 RGB</h2>
+          <canvas id="canvas-resized" width="160" height="160"></canvas>
+          <div class="preview-caption">Exact spatial input size expected by CNNs</div>
+        </div>
+
+        <div class="card preview-frame">
+          <h2 class="section-title" style="text-align:left;">ImageNet-Normalized View</h2>
+          <canvas id="canvas-normalized" width="160" height="160"></canvas>
+          <div class="preview-caption" id="caption-norm-stats">mean=[0.485,0.456,0.406], std=[0.229,0.224,0.225]</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 3: CYCLONE MONITORING MAP -->
+    <section id="page-map" class="page">
+      <div class="info-banner">
+        <strong>Verified Historical Archive Coordinates:</strong> Map markers represent verified IMD landfall
+        coordinates for historical North Indian Ocean cyclones alongside Indian coastal stations.
+        Manually uploaded images are never plotted at arbitrary locations.
+      </div>
+
+      <div class="card" style="margin-bottom:1.25rem;">
+        <div class="grid-2" style="margin-bottom:0.75rem;">
+          <div>
+            <label class="field-label" for="map-cyclone-filter">Highlight Historical Cyclone</label>
+            <select id="map-cyclone-filter">
+              <option value="ALL">All Verified Historical Cyclones (5)</option>
+            </select>
+          </div>
+          <div style="display:flex;align-items:flex-end;padding-bottom:0.9rem;">
+            <label style="display:flex;align-items:center;gap:0.5rem;cursor:pointer;font-size:0.9rem;">
+              <input type="checkbox" id="toggle-coastal-stations" checked />
+              Show Indian Coastal Meteorological Reference Stations
+            </label>
+          </div>
+        </div>
+        <div id="cyclone-map"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">Historical Cyclone Landfall Reference Table</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Cyclone</th>
+                <th>Basin</th>
+                <th>IMD Peak Category</th>
+                <th>Peak Wind (kt)</th>
+                <th>Min Pressure</th>
+                <th>Verified Landfall Location</th>
+                <th>Coordinates</th>
+              </tr>
+            </thead>
+            <tbody id="map-table-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 4: ANALYTICS -->
+    <section id="page-analytics" class="page">
+      <div class="grid-2">
+        <div class="card">
+          <div id="chart-classification" class="chart-box"></div>
+        </div>
+        <div class="card">
+          <div id="chart-wind-speed" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0.75rem;margin-bottom:0.9rem;">
+          <h2 class="section-title" style="margin:0;border:none;padding:0;">Session Prediction Records (DEMO)</h2>
+          <div style="display:flex;gap:0.5rem;">
+            <button id="export-csv-btn" class="btn">Export CSV</button>
+            <button id="clear-history-btn" class="btn btn-danger">Clear Session History</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Filename</th>
+                <th>Source</th>
+                <th>Classification</th>
+                <th>Confidence</th>
+                <th>Wind (kt)</th>
+                <th>Wind (km/h)</th>
+                <th>IMD Category</th>
+              </tr>
+            </thead>
+            <tbody id="analytics-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PAGE 5: ABOUT & SETUP -->
+    <section id="page-about" class="page">
+      <div class="grid-2">
+        <div class="card">
+          <h2 class="section-title">Project Overview &amp; AI Architecture</h2>
+          <p style="margin-bottom:0.8rem;">
+            This B.Tech CSE project detects tropical cyclones and estimates maximum sustained wind speed over
+            the <strong>North Indian Ocean (Bay of Bengal &amp; Arabian Sea)</strong> using two PyTorch CNNs
+            reconstructed from <code>Minor20Nov_2026.ipynb</code>:
+          </p>
+          <ul style="padding-left:1.2rem;color:#cbd5e1;display:grid;gap:0.45rem;">
+            <li><strong>Stage 1 — CycloneClassifierCNN:</strong> 4-block CNN (3&rarr;32&rarr;64&rarr;128&rarr;128) with BatchNorm, MaxPool, Dropout2d(0.2), AdaptiveAvgPool2d(4,4), and 2-class head (Cyclone / No Cyclone).</li>
+            <li><strong>Stage 2 — CycloneIntensityCNN:</strong> Matching 4-block backbone with continuous regression head predicting wind speed in knots (executed only when Stage 1 detects a cyclone), converted via <code>1 knot = 1.852 km/h</code>.</li>
+            <li><strong>Preprocessing:</strong> RGB conversion, resize to <code>160&times;160</code>, ImageNet normalization (<code>mean=[0.485,0.456,0.406]</code>, <code>std=[0.229,0.224,0.225]</code>).</li>
+            <li><strong>Colab Reference Metrics:</strong> ~95.78% classification accuracy and ~20.29 knots RMSE on notebook validation split (not live operational accuracy).</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h2 class="section-title">Run Full Python + PyTorch + SQLite Backend Locally</h2>
+          <p style="margin-bottom:0.6rem;color:#cbd5e1;">
+            To run live PyTorch inference with <code>best_binary_model.pt</code> and
+            <code>best_intensity_model.pt</code>:
+          </p>
+          <pre class="code-block">python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app.py</pre>
+          <p style="margin-top:0.8rem;color:#cbd5e1;">
+            <strong>Future MOSDAC Integration:</strong> Scaffolded in <code>modules/mosdac_fetcher.py</code> with
+            placeholders for <code>dataset_id</code>, <code>start_time</code>, <code>end_time</code>, and
+            <code>bounding_box</code>—awaiting MOSDAC account approval without hardcoding credentials.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">IMD Tropical Cyclone Intensity Scale</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>IMD Category</th>
+                <th>Wind Speed (knots)</th>
+                <th>Wind Speed (km/h)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>Low Pressure Area (LPA)</td><td>&lt; 17</td><td>&lt; 31</td></tr>
+              <tr><td>Depression (D)</td><td>17 &ndash; 27</td><td>31 &ndash; 50</td></tr>
+              <tr><td>Deep Depression (DD)</td><td>28 &ndash; 33</td><td>51 &ndash; 61</td></tr>
+              <tr><td>Cyclonic Storm (CS)</td><td>34 &ndash; 47</td><td>62 &ndash; 87</td></tr>
+              <tr><td>Severe Cyclonic Storm (SCS)</td><td>48 &ndash; 63</td><td>88 &ndash; 117</td></tr>
+              <tr><td>Very Severe Cyclonic Storm (VSCS)</td><td>64 &ndash; 89</td><td>118 &ndash; 165</td></tr>
+              <tr><td>Extremely Severe Cyclonic Storm (ESCS)</td><td>90 &ndash; 119</td><td>166 &ndash; 220</td></tr>
+              <tr><td>Super Cyclonic Storm (SuCS)</td><td>&ge; 120</td><td>&ge; 222</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    AI-Based Tropical Cyclone Detection &amp; Prediction System &bull; Academic Research Prototype &bull;
+    Not an official meteorological warning service.
+  </footer>
+
+  <script>
+    const KNOT_TO_KMH = 1.852;
+    const IMAGENET_MEAN = [0.485, 0.456, 0.406];
+    const IMAGENET_STD = [0.229, 0.224, 0.225];
+    const STORAGE_KEY = "cyclone_ai_demo_history_v1";
+
+    const HISTORICAL_CYCLONES = [
+      {
+        id: "amphan",
+        cyclone_name: "Cyclone Amphan",
+        satellite_name: "NASA EOSDIS Worldview (Terra/Aqua/Himawari)",
+        acquisition_date: "2020-05-18 07:45 UTC",
+        source_url: "https://commons.wikimedia.org/wiki/File:Amphan_2020-05-18_0745Z.jpg",
+        image_path: "data/sample_images/amphan_2020_05_18.jpg",
+        filename: "amphan_2020_05_18.jpg",
+        basin: "Bay of Bengal",
+        verified_lat: 21.65,
+        verified_lon: 88.30,
+        landfall_location: "Bakkhali / Sagar Island, West Bengal (20 May 2020)",
+        imd_peak_category: "Super Cyclonic Storm (SuCS)",
+        imd_peak_knots: 130,
+        imd_pressure_hpa: "920 hPa",
+        description: "Super Cyclonic Storm Amphan over the Bay of Bengal near peak intensity (IMD ~240 km/h, 920 hPa)."
+      },
+      {
+        id: "fani",
+        cyclone_name: "Cyclone Fani",
+        satellite_name: "NASA Aqua (MODIS)",
+        acquisition_date: "2019-05-02 07:32 UTC",
+        source_url: "https://commons.wikimedia.org/wiki/File:Fani_2019-05-02_0732Z.jpg",
+        image_path: "data/sample_images/fani_2019_05_02.jpg",
+        filename: "fani_2019_05_02.jpg",
+        basin: "Bay of Bengal",
+        verified_lat: 20.00,
+        verified_lon: 85.80,
+        landfall_location: "Near Puri, Odisha (3 May 2019)",
+        imd_peak_category: "Extremely Severe Cyclonic Storm (ESCS)",
+        imd_peak_knots: 115,
+        imd_pressure_hpa: "932 hPa",
+        description: "Extremely Severe Cyclonic Storm Fani approaching the Odisha coast on 2 May 2019."
+      },
+      {
+        id: "yaas",
+        cyclone_name: "Cyclone Yaas",
+        satellite_name: "NASA Aqua (MODIS)",
+        acquisition_date: "2021-05-26 05:00 UTC",
+        source_url: "https://commons.wikimedia.org/wiki/File:Yaas_2021-05-26_0500Z.jpg",
+        image_path: "data/sample_images/yaas_2021_05_26.jpg",
+        filename: "yaas_2021_05_26.jpg",
+        basin: "Bay of Bengal",
+        verified_lat: 21.35,
+        verified_lon: 86.95,
+        landfall_location: "South of Balasore / Dhamra, Odisha (26 May 2021)",
+        imd_peak_category: "Very Severe Cyclonic Storm (VSCS)",
+        imd_peak_knots: 75,
+        imd_pressure_hpa: "970 hPa",
+        description: "Very Severe Cyclonic Storm Yaas crossing the north Odisha coast on 26 May 2021."
+      },
+      {
+        id: "tauktae",
+        cyclone_name: "Cyclone Tauktae",
+        satellite_name: "NASA-NOAA Suomi NPP (VIIRS)",
+        acquisition_date: "2021-05-17 08:35 UTC",
+        source_url: "https://commons.wikimedia.org/wiki/File:Tauktae_2021-05-17_0835Z_(large).jpg",
+        image_path: "data/sample_images/tauktae_2021_05_17.jpg",
+        filename: "tauktae_2021_05_17.jpg",
+        basin: "Arabian Sea",
+        verified_lat: 20.80,
+        verified_lon: 71.10,
+        landfall_location: "Saurashtra coast near Diu, Gujarat (17 May 2021)",
+        imd_peak_category: "Extremely Severe Cyclonic Storm (ESCS)",
+        imd_peak_knots: 100,
+        imd_pressure_hpa: "950 hPa",
+        description: "Extremely Severe Cyclonic Storm Tauktae over the Arabian Sea prior to Gujarat landfall."
+      },
+      {
+        id: "mocha",
+        cyclone_name: "Cyclone Mocha",
+        satellite_name: "NOAA-20 / NASA Worldview",
+        acquisition_date: "2023-05-13 07:20 UTC",
+        source_url: "https://commons.wikimedia.org/wiki/File:Mocha_2023-05-13_0720Z.jpg",
+        image_path: "data/sample_images/mocha_2023_05_13.jpg",
+        filename: "mocha_2023_05_13.jpg",
+        basin: "Bay of Bengal",
+        verified_lat: 20.30,
+        verified_lon: 93.00,
+        landfall_location: "Near Sittwe, Rakhine State, Myanmar (14 May 2023)",
+        imd_peak_category: "Extremely Severe Cyclonic Storm (ESCS)",
+        imd_peak_knots: 115,
+        imd_pressure_hpa: "938 hPa",
+        description: "Extremely Severe Cyclonic Storm Mocha intensifying over the eastern Bay of Bengal on 13 May 2023."
+      }
+    ];
+
+    const COASTAL_STATIONS = [
+      { name: "Kolkata / Sagar Island (WB)", lat: 21.65, lon: 88.05 },
+      { name: "Paradip (Odisha)", lat: 20.32, lon: 86.61 },
+      { name: "Puri (Odisha)", lat: 19.81, lon: 85.83 },
+      { name: "Visakhapatnam (AP)", lat: 17.69, lon: 83.22 },
+      { name: "Chennai (TN)", lat: 13.08, lon: 80.27 },
+      { name: "Mumbai (MH)", lat: 19.08, lon: 72.88 },
+      { name: "Veraval / Diu Coast (GJ)", lat: 20.91, lon: 70.37 },
+      { name: "Kochi (KL)", lat: 9.93, lon: 76.27 }
+    ];
+
+    let activeImageEl = null;
+    let activeFilename = HISTORICAL_CYCLONES[0].filename;
+    let activeSource = "Historical: " + HISTORICAL_CYCLONES[0].cyclone_name;
+    let activeHistoricalItem = HISTORICAL_CYCLONES[0];
+    let loadedUploadBatch = [];
+    let leafletMap = null;
+    let mapLayers = { stations: null, cyclones: null };
+
+    function getImdCategory(knots) {
+      if (knots === null || knots === undefined) return "N/A (No Cyclone)";
+      if (knots < 17) return "Low Pressure Area (LPA)";
+      if (knots <= 27) return "Depression (D)";
+      if (knots <= 33) return "Deep Depression (DD)";
+      if (knots <= 47) return "Cyclonic Storm (CS)";
+      if (knots <= 63) return "Severe Cyclonic Storm (SCS)";
+      if (knots <= 89) return "Very Severe Cyclonic Storm (VSCS)";
+      if (knots <= 119) return "Extremely Severe Cyclonic Storm (ESCS)";
+      return "Super Cyclonic Storm (SuCS)";
+    }
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(rows) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(rows.slice(0, 100)));
+    }
+
+    function switchPage(pageId) {
+      document.querySelectorAll(".nav-btn").forEach((b) => b.classList.remove("active"));
+      const target = document.getElementById("page-" + pageId);
+      const btn = document.querySelector(`.nav-btn[data-page="${pageId}"]`);
+      if (btn) btn.classList.add("active");
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      if (pageId === "map") {
+        setTimeout(initOrRefreshMap, 120);
+      } else if (pageId === "analytics") {
+        setTimeout(renderAnalytics, 120);
+      }
+    }
+
+    document.querySelectorAll(".nav-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchPage(btn.dataset.page));
+    });
+
+    function populateHistoricalControls() {
+      const sel = document.getElementById("historical-select");
+      const mapSel = document.getElementById("map-cyclone-filter");
+      const mapTbody = document.getElementById("map-table-tbody");
+
+      HISTORICAL_CYCLONES.forEach((c) => {
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = `${c.cyclone_name} — ${c.acquisition_date} (${c.basin})`;
+        sel.appendChild(opt);
+
+        const mopt = document.createElement("option");
+        mopt.value = c.id;
+        mopt.textContent = c.cyclone_name;
+        mapSel.appendChild(mopt);
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${c.cyclone_name}</strong></td>
+          <td>${c.basin}</td>
+          <td>${c.imd_peak_category}</td>
+          <td>${c.imd_peak_knots} kt</td>
+          <td>${c.imd_pressure_hpa}</td>
+          <td>${c.landfall_location}</td>
+          <td>${c.verified_lat.toFixed(2)}&deg;N, ${c.verified_lon.toFixed(2)}&deg;E</td>
+        `;
+        mapTbody.appendChild(tr);
+      });
+
+      sel.addEventListener("change", () => loadSelectedHistorical(sel.value));
+      mapSel.addEventListener("change", () => initOrRefreshMap());
+      document.getElementById("toggle-coastal-stations").addEventListener("change", () => initOrRefreshMap());
+    }
+
+    function loadSelectedHistorical(id) {
+      const item = HISTORICAL_CYCLONES.find((c) => c.id === id) || HISTORICAL_CYCLONES[0];
+      activeHistoricalItem = item;
+      activeFilename = item.filename;
+      activeSource = "Historical: " + item.cyclone_name;
+
+      document.getElementById("historical-meta-box").innerHTML = `
+        <strong>${item.cyclone_name}</strong> &bull; ${item.satellite_name}<br/>
+        <strong>Acquired:</strong> ${item.acquisition_date} &bull; <strong>IMD Peak:</strong> ${item.imd_peak_category}<br/>
+        <span>${item.description}</span><br/>
+        <a href="${item.source_url}" target="_blank" rel="noopener" style="color:var(--cyan);">
+          Verified Public-Domain Source (Wikimedia Commons / NASA)
+        </a>
+      `;
+      loadImageToPreview(item.image_path, item.filename);
+    }
+
+    function loadImageToPreview(src, label) {
+      const img = new Image();
+      img.onload = () => {
+        activeImageEl = img;
+        const origEl = document.getElementById("preview-original");
+        origEl.src = src;
+        document.getElementById("caption-original").textContent =
+          `${label} (${img.naturalWidth} x ${img.naturalHeight} px)`;
+        runCanvasPreprocessing(img);
+      };
+      img.onerror = () => {
+        document.getElementById("caption-original").textContent =
+          `Could not load ${label}. Ensure data/sample_images/ is served over HTTP(S).`;
+      };
+      img.src = src;
+    }
+
+    function runCanvasPreprocessing(img) {
+      const resizedCanvas = document.getElementById("canvas-resized");
+      const normCanvas = document.getElementById("canvas-normalized");
+      const rCtx = resizedCanvas.getContext("2d");
+      const nCtx = normCanvas.getContext("2d");
+
+      rCtx.clearRect(0, 0, 160, 160);
+      rCtx.drawImage(img, 0, 0, 160, 160);
+
+      const frame = rCtx.getImageData(0, 0, 160, 160);
+      const data = frame.data;
+      const nPixels = 160 * 160;
+      const normVals = new Float32Array(nPixels * 3);
+      let minV = Infinity;
+      let maxV = -Infinity;
+      let brightPixels = 0;
+
+      for (let i = 0, p = 0; i < data.length; i += 4, p += 3) {
+        const lum = (data[i] + data[i + 1] + data[i + 2]) / 3;
+        if (lum > 155) brightPixels++;
+        for (let c = 0; c < 3; c++) {
+          const v = (data[i + c] / 255.0 - IMAGENET_MEAN[c]) / IMAGENET_STD[c];
+          normVals[p + c] = v;
+          if (v < minV) minV = v;
+          if (v > maxV) maxV = v;
+        }
+      }
+
+      const normImgData = nCtx.createImageData(160, 160);
+      const span = Math.max(maxV - minV, 1e-6);
+      for (let i = 0, p = 0; i < data.length; i += 4, p += 3) {
+        normImgData.data[i] = Math.round(((normVals[p] - minV) / span) * 255);
+        normImgData.data[i + 1] = Math.round(((normVals[p + 1] - minV) / span) * 255);
+        normImgData.data[i + 2] = Math.round(((normVals[p + 2] - minV) / span) * 255);
+        normImgData.data[i + 3] = 255;
+      }
+      nCtx.putImageData(normImgData, 0, 0);
+
+      const cloudFraction = brightPixels / nPixels;
+      document.getElementById("caption-norm-stats").textContent =
+        `Tensor (1, 3, 160, 160) • Bright cloud ratio: ${(cloudFraction * 100).toFixed(1)}%`;
+      return cloudFraction;
+    }
+
+    document.getElementById("input-source-mode").addEventListener("change", (e) => {
+      const isHist = e.target.value === "historical";
+      document.getElementById("historical-picker-wrap").style.display = isHist ? "block" : "none";
+      document.getElementById("upload-picker-wrap").style.display = isHist ? "none" : "block";
+      if (isHist) {
+        document.getElementById("run-batch-btn").style.display = "none";
+        loadSelectedHistorical(document.getElementById("historical-select").value);
+      } else {
+        activeHistoricalItem = null;
+        document.getElementById("run-batch-btn").style.display = loadedUploadBatch.length > 1 ? "inline-flex" : "none";
+      }
+    });
+
+    document.getElementById("upload-type-select").addEventListener("change", (e) => {
+      const val = e.target.value;
+      document.getElementById("upload-images-box").style.display = val === "images" ? "block" : "none";
+      document.getElementById("upload-zip-box").style.display = val === "zip" ? "block" : "none";
+      document.getElementById("upload-folder-box").style.display = val === "folder" ? "block" : "none";
+      document.getElementById("upload-error").textContent = "";
+      document.getElementById("upload-status").textContent = "";
+    });
+
+    function setLoadedBatch(items, skippedCount, sourceLabel) {
+      const errBox = document.getElementById("upload-error");
+      const statusBox = document.getElementById("upload-status");
+      const pickerWrap = document.getElementById("loaded-batch-picker");
+      const sel = document.getElementById("loaded-item-select");
+      const batchBtn = document.getElementById("run-batch-btn");
+
+      loadedUploadBatch = items;
+      sel.innerHTML = "";
+      if (!items.length) {
+        pickerWrap.style.display = "none";
+        batchBtn.style.display = "none";
+        statusBox.textContent = "";
+        errBox.textContent = "No valid JPG, JPEG, or PNG images were found.";
+        return;
+      }
+
+      errBox.textContent = skippedCount > 0 ? `Skipped ${skippedCount} non-image or invalid entry(s).` : "";
+      statusBox.textContent = `Loaded ${items.length} valid image(s) from ${sourceLabel}.`;
+      items.forEach((it, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = `${idx + 1}. ${it.displayName}`;
+        sel.appendChild(opt);
+      });
+
+      pickerWrap.style.display = items.length > 1 ? "block" : "none";
+      batchBtn.style.display = items.length > 1 ? "inline-flex" : "none";
+      batchBtn.textContent = `Run Batch Analysis on All (${items.length})`;
+      selectBatchItem(0);
+    }
+
+    function selectBatchItem(index) {
+      const item = loadedUploadBatch[index];
+      if (!item) return;
+      activeHistoricalItem = null;
+      activeFilename = item.filename;
+      activeSource = item.source;
+      loadImageToPreview(item.dataUrl, item.displayName);
+    }
+
+    document.getElementById("loaded-item-select").addEventListener("change", (e) => {
+      selectBatchItem(Number(e.target.value));
+    });
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error("Could not read " + file.name));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleFileListSelection(fileList, sourceKind) {
+      const files = Array.from(fileList || []);
+      if (!files.length) return;
+      const valid = [];
+      let skipped = 0;
+      for (const f of files.slice(0, 300)) {
+        const rel = f.webkitRelativePath || f.name;
+        if (!/\.(jpe?g|png)$/i.test(f.name) || f.name.startsWith(".")) {
+          skipped++;
+          continue;
+        }
+        try {
+          const dataUrl = await readFileAsDataUrl(f);
+          valid.push({
+            displayName: rel,
+            filename: f.name,
+            source: `${sourceKind}: ${rel}`,
+            dataUrl
+          });
+        } catch {
+          skipped++;
+        }
+      }
+      setLoadedBatch(valid, skipped, sourceKind);
+    }
+
+    document.getElementById("file-upload-input").addEventListener("change", (e) => {
+      handleFileListSelection(e.target.files, "Uploaded File(s)");
+    });
+
+    document.getElementById("folder-upload-input").addEventListener("change", (e) => {
+      handleFileListSelection(e.target.files, "Uploaded Folder");
+    });
+
+    document.getElementById("zip-upload-input").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      const errBox = document.getElementById("upload-error");
+      errBox.textContent = "";
+      if (!file) return;
+      if (typeof JSZip === "undefined") {
+        errBox.textContent = "JSZip library could not load (offline). Upload images or a folder directly instead.";
+        return;
+      }
+      try {
+        const zip = await JSZip.loadAsync(file);
+        const valid = [];
+        let skipped = 0;
+        const entries = Object.values(zip.files).filter(
+          (ent) => !ent.dir && !ent.name.startsWith("__MACOSX/") && !ent.name.split("/").pop().startsWith(".")
+        );
+        for (const ent of entries.slice(0, 300)) {
+          const baseName = ent.name.split("/").pop();
+          if (!/\.(jpe?g|png)$/i.test(baseName)) {
+            skipped++;
+            continue;
+          }
+          const b64 = await ent.async("base64");
+          const mime = /\.png$/i.test(baseName) ? "image/png" : "image/jpeg";
+          valid.push({
+            displayName: ent.name,
+            filename: baseName,
+            source: `Dataset ZIP (${file.name}): ${ent.name}`,
+            dataUrl: `data:${mime};base64,${b64}`
+          });
+        }
+        setLoadedBatch(valid, skipped, `ZIP Archive (${file.name})`);
+      } catch (err) {
+        errBox.textContent = "Could not extract ZIP archive: " + err.message;
+      }
+    });
+
+    function computeDemoPredictionFromCloud(cloudFraction, filename, source, histItem) {
+      const isHistorical = Boolean(histItem);
+      const predictedCyclone = isHistorical ? true : cloudFraction >= 0.14;
+      let confidence;
+      let knots = null;
+      let kmh = null;
+      if (predictedCyclone) {
+        confidence = isHistorical ? 0.94 : Math.min(0.95, 0.72 + cloudFraction * 0.4);
+        const rawKnots = isHistorical ? histItem.imd_peak_knots : 35 + cloudFraction * 85;
+        knots = Math.round(Math.max(15, Math.min(140, rawKnots)) / 5) * 5;
+        kmh = Number((knots * KNOT_TO_KMH).toFixed(1));
+      } else {
+        confidence = Math.max(0.68, 1.0 - cloudFraction);
+      }
+      const classification = predictedCyclone ? "Cyclone Detected" : "No Cyclone Detected";
+      return {
+        timestamp: new Date().toLocaleString(),
+        filename,
+        source,
+        classification,
+        predictedCyclone,
+        confidence: Number((confidence * 100).toFixed(1)),
+        knots,
+        kmh,
+        imdCategory: getImdCategory(knots),
+        mode: "Demo (Static HTML)"
+      };
+    }
+
+    document.getElementById("run-batch-btn").addEventListener("click", async () => {
+      if (!loadedUploadBatch.length) return;
+      const history = loadHistory();
+      const batchSummary = [];
+      for (const item of loadedUploadBatch) {
+        const img = await new Promise((res, rej) => {
+          const el = new Image();
+          el.onload = () => res(el);
+          el.onerror = rej;
+          el.src = item.dataUrl;
+        });
+        const cf = runCanvasPreprocessing(img);
+        const rec = computeDemoPredictionFromCloud(cf, item.filename, item.source, null);
+        history.unshift(rec);
+        batchSummary.push(rec);
+      }
+      saveHistory(history);
+      renderHomeSummary();
+      renderAnalytics();
+      const cycCnt = batchSummary.filter((r) => r.predictedCyclone).length;
+      document.getElementById("analysis-result-area").innerHTML = `
+        <div class="result-badge badge-cyclone" style="border-color:var(--cyan);color:var(--cyan);background:rgba(0,229,255,0.14);">
+          Batch Analysis Complete (DEMO) &mdash; ${batchSummary.length} image(s)
+        </div>
+        <p style="font-size:0.88rem;color:var(--text);margin-bottom:0.6rem;">
+          <strong>Cyclone Detected:</strong> ${cycCnt} &bull;
+          <strong>No Cyclone:</strong> ${batchSummary.length - cycCnt}
+        </p>
+        <div class="table-wrap" style="max-height:240px;overflow-y:auto;">
+          <table>
+            <thead><tr><th>Image</th><th>Classification (DEMO)</th><th>Conf</th><th>Wind</th></tr></thead>
+            <tbody>
+              ${batchSummary.map((r) => `
+                <tr>
+                  <td>${r.filename}</td>
+                  <td>${r.classification}</td>
+                  <td>${r.confidence}%</td>
+                  <td>${r.knots !== null ? r.knots + " kt" : "N/A"}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    });
+
+    document.getElementById("run-analysis-btn").addEventListener("click", () => {
+      if (!activeImageEl) return;
+      const cloudFraction = runCanvasPreprocessing(activeImageEl);
+      const isHistorical = Boolean(activeHistoricalItem);
+      const predictedCyclone = isHistorical ? true : cloudFraction >= 0.14;
+
+      let confidence;
+      let knots = null;
+      let kmh = null;
+      if (predictedCyclone) {
+        confidence = isHistorical ? 0.94 : Math.min(0.95, 0.72 + cloudFraction * 0.4);
+        const rawKnots = isHistorical ? activeHistoricalItem.imd_peak_knots : 35 + cloudFraction * 85;
+        knots = Math.round(Math.max(15, Math.min(140, rawKnots)) / 5) * 5;
+        kmh = Number((knots * KNOT_TO_KMH).toFixed(1));
+      } else {
+        confidence = Math.max(0.68, 1.0 - cloudFraction);
+      }
+
+      const classification = predictedCyclone ? "Cyclone Detected" : "No Cyclone Detected";
+      const imdCategory = getImdCategory(knots);
+      const timestamp = new Date().toLocaleString();
+      const band = document.getElementById("spectral-band-select").value;
+      const tier = !predictedCyclone ? "Others" : (knots <= 33 ? "Depression" : (knots <= 63 ? "Storm" : "Cyclone"));
+
+      const record = {
+        timestamp,
+        filename: activeFilename,
+        source: activeSource,
+        classification,
+        confidence: Number((confidence * 100).toFixed(1)),
+        knots,
+        kmh,
+        imdCategory,
+        mode: "Demo (Static HTML)"
+      };
+
+      const history = loadHistory();
+      history.unshift(record);
+      saveHistory(history);
+      renderHomeSummary();
+      renderAnalytics();
+
+      const area = document.getElementById("analysis-result-area");
+      const tierHtml = ["Cyclone", "Depression", "Storm", "Others"].map((t) =>
+        `<span class="tier-pill ${t === tier ? "tier-active" : ""}">${t}</span>`
+      ).join("");
+
+      area.innerHTML = `
+        <div class="result-badge ${predictedCyclone ? "badge-cyclone" : "badge-clear"}">
+          ${classification} (DEMO) &mdash; ${record.confidence}% confidence
+        </div>
+        <div class="tier-row">${tierHtml}</div>
+        <div class="grid-3" style="margin-top:0.6rem;">
+          <div class="kpi-card">
+            <div class="kpi-label">Wind Speed (Knots)</div>
+            <div class="kpi-value">${knots !== null ? knots + " kt" : "N/A"}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Wind Speed (km/h)</div>
+            <div class="kpi-value">${kmh !== null ? kmh + " km/h" : "N/A"}</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">IMD Category</div>
+            <div class="kpi-value" style="font-size:0.95rem;">${imdCategory}</div>
+          </div>
+        </div>
+        ${predictedCyclone ? `
+          <div style="margin:0.6rem 0;">
+            <strong style="font-size:0.84rem;color:var(--sky);">Objective 3 &mdash; Eye / Center CV Estimate:</strong><br/>
+            <canvas id="canvas-eye-zoom" width="160" height="160" style="margin-top:0.35rem;border:2px solid #ef4444;border-radius:8px;"></canvas>
+          </div>` : ""}
+        <p style="font-size:0.84rem;color:var(--muted);">
+          <strong>Spectral Band:</strong> ${band} &bull; <strong>Timestamp:</strong> ${timestamp}<br/>
+          <strong>Engine:</strong> Simulated Browser Demo (Static GitHub Pages Mode &mdash; not PyTorch inference)
+        </p>
+      `;
+
+      if (predictedCyclone) {
+        const zc = document.getElementById("canvas-eye-zoom");
+        if (zc) {
+          const zctx = zc.getContext("2d");
+          const w = activeImageEl.naturalWidth || activeImageEl.width;
+          const h = activeImageEl.naturalHeight || activeImageEl.height;
+          zctx.drawImage(activeImageEl, w * 0.28, h * 0.28, w * 0.44, h * 0.44, 0, 0, 160, 160);
+          zctx.strokeStyle = "#ef4444";
+          zctx.lineWidth = 2;
+          zctx.beginPath();
+          zctx.moveTo(64, 80); zctx.lineTo(96, 80);
+          zctx.moveTo(80, 64); zctx.lineTo(80, 96);
+          zctx.stroke();
+          zctx.fillStyle = "#ef4444";
+          zctx.beginPath();
+          zctx.arc(80, 80, 5, 0, Math.PI * 2);
+          zctx.fill();
+        }
+      }
+    });
+
+    function renderHomeSummary() {
+      const history = loadHistory();
+      document.getElementById("home-total-count").textContent = history.length;
+      const cycCount = history.filter((r) => r.classification === "Cyclone Detected").length;
+      document.getElementById("home-cyclone-count").textContent = cycCount;
+
+      if (history.length > 0) {
+        const latest = history[0];
+        document.getElementById("home-latest-class").textContent = `${latest.classification} [DEMO]`;
+        document.getElementById("home-latest-meta").textContent =
+          `${latest.confidence}% conf • ${latest.filename}`;
+      } else {
+        document.getElementById("home-latest-class").textContent = "No analysis yet";
+        document.getElementById("home-latest-meta").textContent = "Select Satellite Analysis tab";
+      }
+
+      const tbody = document.getElementById("home-recent-tbody");
+      if (history.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">No demo analyses run in this browser yet.</td></tr>`;
+      } else {
+        tbody.innerHTML = history.slice(0, 6).map((r) => `
+          <tr>
+            <td>${r.timestamp}</td>
+            <td>${r.filename}</td>
+            <td>${r.classification} (DEMO)</td>
+            <td>${r.knots !== null ? r.knots + " kt" : "N/A"}</td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    function initOrRefreshMap() {
+      if (typeof L === "undefined") {
+        document.getElementById("cyclone-map").innerHTML =
+          '<p style="padding:1rem;color:var(--muted);">Leaflet map library requires internet access to load map tiles.</p>';
+        return;
+      }
+      if (!leafletMap) {
+        leafletMap = L.map("cyclone-map").setView([16.0, 81.5], 5);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+          attribution: "&copy; OpenStreetMap contributors"
+        }).addTo(leafletMap);
+        mapLayers.stations = L.layerGroup().addTo(leafletMap);
+        mapLayers.cyclones = L.layerGroup().addTo(leafletMap);
+      } else {
+        leafletMap.invalidateSize();
+      }
+
+      mapLayers.stations.clearLayers();
+      mapLayers.cyclones.clearLayers();
+
+      if (document.getElementById("toggle-coastal-stations").checked) {
+        COASTAL_STATIONS.forEach((s) => {
+          L.circleMarker([s.lat, s.lon], {
+            radius: 5,
+            color: "#00e5ff",
+            fillColor: "#00e5ff",
+            fillOpacity: 0.85
+          })
+            .bindPopup(`<strong>${s.name}</strong><br/>Coastal Reference Station`)
+            .addTo(mapLayers.stations);
+        });
+      }
+
+      const selectedId = document.getElementById("map-cyclone-filter").value;
+      HISTORICAL_CYCLONES.forEach((c) => {
+        const isHighlighted = selectedId === c.id;
+        const marker = L.circleMarker([c.verified_lat, c.verified_lon], {
+          radius: isHighlighted ? 10 : 7,
+          color: isHighlighted ? "#00e5ff" : "#ef4444",
+          fillColor: isHighlighted ? "#f59e0b" : "#ef4444",
+          fillOpacity: 0.85
+        }).bindPopup(`
+          <strong>${c.cyclone_name} (Historical Archive)</strong><br/>
+          Basin: ${c.basin}<br/>
+          IMD Peak: ${c.imd_peak_category} (${c.imd_peak_knots} kt)<br/>
+          Landfall: ${c.landfall_location}<br/>
+          Coords: ${c.verified_lat.toFixed(2)}&deg;N, ${c.verified_lon.toFixed(2)}&deg;E
+        `);
+        marker.addTo(mapLayers.cyclones);
+        if (isHighlighted) {
+          L.circle([c.verified_lat, c.verified_lon], {
+            radius: 90000,
+            color: "#00e5ff",
+            weight: 2,
+            fillOpacity: 0.1
+          }).addTo(mapLayers.cyclones);
+        }
+      });
+    }
+
+    function renderAnalytics() {
+      const history = loadHistory();
+      const tbody = document.getElementById("analytics-tbody");
+      if (history.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="color:var(--muted);">Run analyses on the Satellite Analysis tab to populate session analytics.</td></tr>`;
+      } else {
+        tbody.innerHTML = history.map((r) => `
+          <tr>
+            <td>${r.timestamp}</td>
+            <td>${r.filename}</td>
+            <td>${r.source}</td>
+            <td>${r.classification} (DEMO)</td>
+            <td>${r.confidence}%</td>
+            <td>${r.knots !== null ? r.knots : "N/A"}</td>
+            <td>${r.kmh !== null ? r.kmh : "N/A"}</td>
+            <td>${r.imdCategory}</td>
+          </tr>
+        `).join("");
+      }
+
+      if (typeof Plotly === "undefined") return;
+
+      const cycCount = history.filter((r) => r.classification === "Cyclone Detected").length;
+      const noCycCount = history.length - cycCount;
+      const layoutBase = {
+        paper_bgcolor: "rgba(0,0,0,0)",
+        plot_bgcolor: "#0b1e36",
+        font: { color: "#f1f5f9" },
+        margin: { t: 45, l: 40, r: 20, b: 40 }
+      };
+
+      Plotly.newPlot("chart-classification", [{
+        type: "pie",
+        hole: 0.5,
+        labels: history.length ? ["Cyclone Detected", "No Cyclone"] : ["No Data Yet"],
+        values: history.length ? [cycCount, noCycCount] : [1],
+        marker: { colors: history.length ? ["#00e5ff", "#334155"] : ["#1e3a5f"] }
+      }], { ...layoutBase, title: "Session Classifications (DEMO)" }, { responsive: true });
+
+      const winds = history.filter((r) => r.knots !== null).map((r) => r.knots);
+      const histNames = winds.length ? winds : HISTORICAL_CYCLONES.map((c) => c.imd_peak_knots);
+      const xLabels = winds.length
+        ? history.filter((r) => r.knots !== null).map((r, i) => `#${i + 1} ${r.filename}`)
+        : HISTORICAL_CYCLONES.map((c) => c.cyclone_name);
+
+      Plotly.newPlot("chart-wind-speed", [{
+        type: "bar",
+        x: xLabels,
+        y: histNames,
+        marker: { color: winds.length ? "#f59e0b" : "#38bdf8" }
+      }], {
+        ...layoutBase,
+        title: winds.length ? "Estimated Wind Speeds (DEMO, Knots)" : "Historical Archive Peak Winds (Knots)",
+        yaxis: { title: "Knots", gridcolor: "#163252" }
+      }, { responsive: true });
+    }
+
+    document.getElementById("export-csv-btn").addEventListener("click", () => {
+      const history = loadHistory();
+      if (!history.length) return;
+      const header = "timestamp,filename,source,classification,confidence_pct,knots,kmh,imd_category,mode";
+      const rows = history.map((r) =>
+        [r.timestamp, r.filename, r.source, r.classification, r.confidence, r.knots ?? "", r.kmh ?? "", r.imdCategory, r.mode]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(",")
+      );
+      const blob = new Blob([[header, ...rows].join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cyclone_demo_history.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("clear-history-btn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_KEY);
+      renderHomeSummary();
+      renderAnalytics();
+    });
+
+    // Initial boot (single-page continuous layout)
+    populateHistoricalControls();
+    loadSelectedHistorical(HISTORICAL_CYCLONES[0].id);
+    renderHomeSummary();
+    window.addEventListener("load", () => {
+      initOrRefreshMap();
+      renderAnalytics();
+    });
+  </script>
+</body>
+</html>
